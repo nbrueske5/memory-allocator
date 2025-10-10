@@ -2,7 +2,7 @@
 #include <stddef.h>
 #include <stdbool.h>
 
-#define HEAP_SIZE (1024*64) //64kb
+#define HEAP_SIZE (1024*64) // 64kb (65536)
 // each block's freedBlock has a size of 24 bytes
 typedef struct block_head_t{
     size_t size; // 4 bytes
@@ -27,7 +27,7 @@ void init_allocator() {
 void* memAlloc(size_t allocSize) {
     block_head_t* currBlock = head;
     while (currBlock != NULL) {
-        printf("Current block: size = %d, isFree = %d\r\n", currBlock->size, currBlock->isFree);
+        // printf("Current block: size = %d, isFree = %d\r\n", currBlock->size, currBlock->isFree);
         // make sure block is usable
         if (currBlock->isFree && currBlock->size >= allocSize) {
             // calculate address of allocated memory
@@ -68,9 +68,10 @@ void memFree(void* p) {
     // merge backwards
     if (freedBlock->prevBlock != NULL && freedBlock->prevBlock->isFree) {
         freedBlock->prevBlock->size += freedBlock->size + sizeof(block_head_t); // update the size of the merged block
+        // update block links
         if (freedBlock->nextBlock != NULL) {
-            freedBlock->prevBlock->nextBlock = freedBlock->nextBlock; // update block link
-            freedBlock->nextBlock->prevBlock = freedBlock->prevBlock; // update block link
+            freedBlock->prevBlock->nextBlock = freedBlock->nextBlock; 
+            freedBlock->nextBlock->prevBlock = freedBlock->prevBlock; 
         } else {
             freedBlock->prevBlock->nextBlock = NULL;
         }
@@ -79,6 +80,7 @@ void memFree(void* p) {
     // merge forwards
     if (freedBlock->nextBlock != NULL && freedBlock->nextBlock->isFree) {
         freedBlock->size += freedBlock->nextBlock->size + sizeof(block_head_t); // update size of merged blocks
+        // update block links
         if (freedBlock->nextBlock->nextBlock != NULL ){
             freedBlock->nextBlock->nextBlock->prevBlock = freedBlock;
             freedBlock->nextBlock = freedBlock->nextBlock->nextBlock;
@@ -88,8 +90,28 @@ void memFree(void* p) {
     }
 }
 
-
+void printHeap() {
+    block_head_t* currHead = head;
+    while (currHead != NULL) {
+        printf("Size: %d, isFree: %d\r\n", currHead->size, currHead->isFree);
+        currHead = currHead->nextBlock;
+    }
+    printf("DONE\r\n");
+}
 
 int main() {
+    printf("%d", sizeof(block_head_t));
     init_allocator();
+    printHeap();
+    char* a = memAlloc(300);
+    char*b = memAlloc(200);
+    char*c = memAlloc(1000);
+    printHeap();
+    memFree(a);
+    printHeap();
+    memAlloc(100);
+    memAlloc(500);
+    printHeap();
+
+    
 }
