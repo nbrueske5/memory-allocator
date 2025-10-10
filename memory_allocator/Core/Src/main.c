@@ -3,20 +3,22 @@
 #include <stdbool.h>
 
 #define HEAP_SIZE (1024*64) //64kb
-// each block's head has a size of 24 bytes
+// each block's freedBlock has a size of 24 bytes
 typedef struct block_head_t{
     size_t size; // 4 bytes
     bool isFree; // 1 bytes
     struct block_head_t* nextBlock; // 8 bytes
+    struct block_head_t* prevBlock; // 8 bytes
 } block_head_t;
 
-static char heap[HEAP_SIZE];
+static char heap[HEAP_SIZE] = {0};
 block_head_t* head = (block_head_t*)heap;
 
 void init_allocator() {
     head->size = HEAP_SIZE - sizeof(block_head_t);
     head->isFree = true;
     head->nextBlock = NULL;
+    head->prevBlock = NULL;
 }
 /**
  * Allocate specified number of bytes in memory
@@ -28,22 +30,23 @@ void* memAlloc(size_t allocSize) {
         printf("Current block: size = %d, isFree = %d\r\n", currBlock->size, currBlock->isFree);
         // make sure block is usable
         if (currBlock->isFree && currBlock->size >= allocSize) {
-            // calculate address of new block
-            char* pAllocBlock = (char*)currBlock + sizeof(block_head_t);
+            // calculate address of allocated memory
+            char* pAllocMem = (char*)currBlock + sizeof(block_head_t);
             // only split block if remainder is usefull (> 24 bytes - size of header)
             if (currBlock->size - allocSize > 24) {
                 // save the old pointer to next block
                 block_head_t* oldNexBlock = currBlock->nextBlock;
                 // update next block (free)
-                currBlock->nextBlock = (block_head_t*)(pAllocBlock + allocSize); // correct pointer arithmatic scaling
+                currBlock->nextBlock = (block_head_t*)(pAllocMem + allocSize); // correct pointer arithmatic scaling
                 currBlock->nextBlock->size = currBlock->size - allocSize - sizeof(block_head_t);
                 currBlock->nextBlock->isFree = true;
                 currBlock->nextBlock->nextBlock = oldNexBlock;
+                currBlock->nextBlock->prevBlock = currBlock;
                 // update currBlock (allocated)
                 currBlock->size = allocSize;
             }
             currBlock->isFree = false;
-            return pAllocBlock;
+            return pAllocMem;
         }
         // if not enough space
         currBlock = currBlock->nextBlock;
@@ -52,15 +55,41 @@ void* memAlloc(size_t allocSize) {
     return NULL;
 }
 
+/**
+ * frees up memory at given address
+ */
+void memFree(void* p) {
+    if (p == NULL) {
+        return;
+    }
+    // get pointer to header
+    block_head_t* freedBlock = (block_head_t*)((char*)p - sizeof(block_head_t));
+    freedBlock->isFree = true;
+    // merge backwards
+    if (freedBlock->prevBlock != NULL && freedBlock->prevBlock->isFree) {
+        freedBlock->prevBlock->size += freedBlock->size + sizeof(block_head_t); // update the size of the merged block
+        if (freedBlock->nextBlock != NULL) {
+            freedBlock->prevBlock->nextBlock = freedBlock->nextBlock; // update block link
+            freedBlock->nextBlock->prevBlock = freedBlock->prevBlock; // update block link
+        } else {
+            freedBlock->prevBlock->nextBlock = NULL;
+        }
+        freedBlock = freedBlock->prevBlock; // update pointer for forward merge
+    }
+    // merge forwards
+    if (freedBlock->nextBlock != NULL && freedBlock->nextBlock->isFree) {
+        freedBlock->size += freedBlock->nextBlock->size + sizeof(block_head_t); // update size of merged blocks
+        if (freedBlock->nextBlock->nextBlock != NULL ){
+            freedBlock->nextBlock->nextBlock->prevBlock = freedBlock;
+            freedBlock->nextBlock = freedBlock->nextBlock->nextBlock;
+        } else {
+            freedBlock->nextBlock = NULL;
+        }
+    }
+}
+
+
+
 int main() {
     init_allocator();
-    printf("100\r\n");
-    memAlloc(100);
-    printf("300\r\n");
-    memAlloc(300);
-    printf("300\r\n");
-    memAlloc(300);
-    printf("300\r\n");
-    memAlloc(300);
-    printf("End\r\n");
 }
