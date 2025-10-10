@@ -3,12 +3,13 @@
 #include <stdbool.h>
 
 #define HEAP_SIZE (1024*64) // 64kb (65536)
-// each block's freedBlock has a size of 24 bytes
+// each block's head has a size of 32 bytes
 typedef struct block_head_t{
     size_t size; // 4 bytes
     bool isFree; // 1 bytes
     struct block_head_t* nextBlock; // 8 bytes
     struct block_head_t* prevBlock; // 8 bytes
+    // 3 bytes padding, 8 bytes address
 } block_head_t;
 
 static char heap[HEAP_SIZE] = {0};
@@ -56,7 +57,7 @@ void* memAlloc(size_t allocSize) {
 }
 
 /**
- * frees up memory at given address
+ * frees up memory at given address. Can merge forwards and/or backwards if adjacent blocks are also free 
  */
 void memFree(void* p) {
     if (p == NULL) {
@@ -100,18 +101,17 @@ void printHeap() {
 }
 
 int main() {
-    printf("%d", sizeof(block_head_t));
     init_allocator();
     printHeap();
     char* a = memAlloc(300);
     char*b = memAlloc(200);
     char*c = memAlloc(1000);
     printHeap();
+
     memFree(a);
     printHeap();
+
     memAlloc(100);
     memAlloc(500);
     printHeap();
-
-    
 }
