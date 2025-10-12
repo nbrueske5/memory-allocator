@@ -91,6 +91,10 @@ void memFree(void* p) {
     }
 }
 
+/**
+ * debug function
+ * prints the current blocks on the heap
+ */
 void printHeap() {
     block_head_t* currHead = head;
     while (currHead != NULL) {
@@ -102,16 +106,5 @@ void printHeap() {
 
 int main() {
     init_allocator();
-    printHeap();
-    char* a = memAlloc(300);
-    char*b = memAlloc(200);
-    char*c = memAlloc(1000);
-    printHeap();
-
-    memFree(a);
-    printHeap();
-
-    memAlloc(100);
-    memAlloc(500);
     printHeap();
 }
