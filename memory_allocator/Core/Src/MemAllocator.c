@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stddef.h>
 #include <stdbool.h>
+#include "../Inc/MemAllocator.h"
 
 #define HEAP_SIZE (1024*64) // 64kb (65536)
 // each block's head has a size of 32 bytes
@@ -34,7 +35,7 @@ void* memAlloc(size_t allocSize) {
             // calculate address of allocated memory
             char* pAllocMem = (char*)currBlock + sizeof(block_head_t);
             // only split block if remainder is usefull (> 24 bytes - size of header)
-            if (currBlock->size - allocSize > 24) {
+            if (currBlock->size - allocSize > sizeof(block_head_t)) {
                 // save the old pointer to next block
                 block_head_t* oldNexBlock = currBlock->nextBlock;
                 // update next block (free)
@@ -104,7 +105,15 @@ void printHeap() {
     printf("DONE\r\n");
 }
 
-int main() {
-    init_allocator();
-    printHeap();
+void visualizeHeap() {
+    block_head_t* currBlock = head;
+    while (currBlock != NULL) {
+        if (currBlock->isFree) {
+            printf("[FREE | %d] ", currBlock->size);
+        } else {
+            printf("[USED | %d] ", currBlock->size);
+        }
+        currBlock = currBlock->nextBlock;
+    }
 }
+
