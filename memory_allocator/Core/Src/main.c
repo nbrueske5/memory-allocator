@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include "../Inc/MemAllocator.h"
+#include "../Inc/testing.h"
 
 int main() {
     init_allocator();
@@ -29,4 +30,11 @@ int main() {
     memFree(c);
     printf("\r\nmemFree with merge\r\n");
     visualizeHeap();
+
+    // memRealloc (same block)
+    char* q = memRealloc(b, 20);
+    printf("\r\nmemRealloc\r\n");
+    visualizeHeap();
+
+    runTests();
 }

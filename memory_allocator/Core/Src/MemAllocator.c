@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <stddef.h>
 #include <stdbool.h>
-#include "../Inc/MemAllocator.h"
+//#include "../Inc/MemAllocator.h"
 
 #define HEAP_SIZE (1024*64) // 64kb (65536)
 // each block's head has a size of 32 bytes
@@ -22,6 +22,43 @@ void init_allocator() {
     head->nextBlock = NULL;
     head->prevBlock = NULL;
 }
+
+/**
+ * helper function - splits given block into a used and free block based on allocSize parameter
+ * @return a pointer to the newly allocated block
+ */
+void* helpSplitBlock(block_head_t* blockHead, size_t allocSize) {
+    // only split block if remainder is usefull (> 32 bytes - size of header)
+    if (blockHead->size - allocSize > sizeof(block_head_t)) {
+        // save the old pointer to next block
+        block_head_t* oldNexBlock = blockHead->nextBlock;
+        // update next block (free)
+        blockHead->nextBlock = (block_head_t*)((char*)blockHead + sizeof(block_head_t) + allocSize); // correct pointer arithmatic scaling
+        blockHead->nextBlock->size = blockHead->size - allocSize - sizeof(block_head_t);
+        blockHead->nextBlock->isFree = true;
+        blockHead->nextBlock->nextBlock = oldNexBlock;
+        blockHead->nextBlock->prevBlock = blockHead;
+        // update currBlock (allocated)
+        blockHead->size = allocSize;
+    }
+    blockHead->isFree = false;
+    return blockHead;
+}
+
+/**
+ * helper function
+ */
+void* helpMergeForwards(block_head_t* blockHead) {
+
+}
+
+/**
+ * helper function
+ */
+void* helpMergeBackwards(block_head_t* blockHead) {
+
+}
+
 /**
  * Allocate specified number of bytes in memory
  * @return a pointer to the allocated space in memory, or NULL if no space was suitable
@@ -32,22 +69,9 @@ void* memAlloc(size_t allocSize) {
         // printf("Current block: size = %d, isFree = %d\r\n", currBlock->size, currBlock->isFree);
         // make sure block is usable
         if (currBlock->isFree && currBlock->size >= allocSize) {
-            // calculate address of allocated memory
-            char* pAllocMem = (char*)currBlock + sizeof(block_head_t);
-            // only split block if remainder is usefull (> 24 bytes - size of header)
-            if (currBlock->size - allocSize > sizeof(block_head_t)) {
-                // save the old pointer to next block
-                block_head_t* oldNexBlock = currBlock->nextBlock;
-                // update next block (free)
-                currBlock->nextBlock = (block_head_t*)(pAllocMem + allocSize); // correct pointer arithmatic scaling
-                currBlock->nextBlock->size = currBlock->size - allocSize - sizeof(block_head_t);
-                currBlock->nextBlock->isFree = true;
-                currBlock->nextBlock->nextBlock = oldNexBlock;
-                currBlock->nextBlock->prevBlock = currBlock;
-                // update currBlock (allocated)
-                currBlock->size = allocSize;
-            }
+            helpSplitBlock(currBlock, allocSize);
             currBlock->isFree = false;
+            char* pAllocMem = (char*)currBlock + sizeof(block_head_t);
             return pAllocMem;
         }
         // if not enough space
@@ -90,6 +114,41 @@ void memFree(void* p) {
             freedBlock->nextBlock = NULL;
         }
     }
+}
+
+/**
+ * 
+ */
+void helpCopy(char* oldBlock, char* newBlock, size_t bytesToCopy) {
+    for (size_t i = 0; i < bytesToCopy; i++) {
+        *(newBlock + i) = *(oldBlock + i);
+    }
+    // check if can merge with adjacent blocks
+}
+
+void* memRealloc(void* p, size_t newSize) {
+    if (p == NULL) {
+        return NULL;
+    }
+    // get block head
+    block_head_t* blockHead = (block_head_t*)((char*)p - sizeof(block_head_t));
+    size_t blockSize = blockHead->size;
+    // check current and adjacent blocks for merge
+    if (blockSize >= newSize) {
+        // merge into own block (can leave data as is)
+        helpSplitBlock(blockHead, newSize);
+        return blockHead;
+    }
+    size_t prevBlockSize = blockHead->prevBlock->size;
+    if (blockSize + prevBlockSize + sizeof(block_head_t) >= newSize) {
+        // merge previous and current block and copy data
+        // determine how much of current block is needed for merge and split it
+        helpCopy((char*)(blockHead + sizeof(block_head_t)), (char*)(blockHead->prevBlock + sizeof(block_head_t)), newSize);
+    }
+
+    return NULL;
+    // find suitable space
+    // copy values
 }
 
 /**
